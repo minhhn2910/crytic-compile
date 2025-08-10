@@ -322,6 +322,15 @@ def _init_etherscan(parser: ArgumentParser) -> None:
     )
 
     group_etherscan.add_argument(
+        "--etherscan-json-file",
+        help="Use a json file downloaded from etherscan to compile.",
+        action="store",
+        dest="etherscan_json_file",
+        default=DEFAULTS_FLAG_IN_CONFIG["etherscan_json_file"],
+    )
+
+
+    group_etherscan.add_argument(
         "--etherscan-apikey",
         help="Etherscan API key.",
         action="store",

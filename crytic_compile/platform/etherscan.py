@@ -291,7 +291,7 @@ class Etherscan(AbstractPlatform):
         Args:
             crytic_compile (CryticCompile): Associated CryticCompile object
             **kwargs: optional arguments. Used "solc", "etherscan_only_source_code", "etherscan_only_bytecode",
-                "etherscan_api_key", "export_dir"
+                "etherscan_api_key", "etherscan_json_file", "export_dir"
 
         Raises:
             InvalidCompilation: if etherscan returned an error, or its results were not correctly parsed
@@ -323,6 +323,7 @@ class Etherscan(AbstractPlatform):
 
         only_source = kwargs.get("etherscan_only_source_code", False)
         only_bytecode = kwargs.get("etherscan_only_bytecode", False)
+        etherscan_json_file = kwargs.get("etherscan_json_file", None)
 
         etherscan_api_key = kwargs.get("etherscan_api_key", None)
         if etherscan_api_key is None:
@@ -346,44 +347,49 @@ class Etherscan(AbstractPlatform):
         contract_name: str = ""
 
         if not only_bytecode:
-            # build object with headers, then send request
-            new_etherscan_url = urllib.request.Request(
-                etherscan_url,
-                headers={
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/98.0.4758.80 Safari/537.36 crytic-compile/0"
-                },
-            )
-            with urllib.request.urlopen(new_etherscan_url) as response:
-                html = response.read()
+            if etherscan_json_file:
+                # Load response from provided JSON file instead of making API request
+                with open(etherscan_json_file, "r", encoding="utf8") as f:
+                    result =json.load(f)
+            else:
+                # build object with headers, then send request
+                new_etherscan_url = urllib.request.Request(
+                    etherscan_url,
+                    headers={
+                        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/98.0.4758.80 Safari/537.36 crytic-compile/0"
+                    },
+                )
+                with urllib.request.urlopen(new_etherscan_url) as response:
+                    html = response.read()
 
-            info = json.loads(html)
+                info = json.loads(html)
 
-            if (
-                "result" in info
-                and "rate limit reached" in info["result"]
-                and "message" in info
-                and info["message"] == "NOTOK"
-            ):
-                LOGGER.error("Etherscan API rate limit exceeded")
-                raise InvalidCompilation("Etherscan API rate limit exceeded")
+                if (
+                    "result" in info
+                    and "rate limit reached" in info["result"]
+                    and "message" in info
+                    and info["message"] == "NOTOK"
+                ):
+                    LOGGER.error("Etherscan API rate limit exceeded")
+                    raise InvalidCompilation("Etherscan API rate limit exceeded")
 
-            if "message" not in info:
-                LOGGER.error("Incorrect etherscan request")
-                raise InvalidCompilation("Incorrect etherscan request " + etherscan_url)
+                if "message" not in info:
+                    LOGGER.error("Incorrect etherscan request")
+                    raise InvalidCompilation("Incorrect etherscan request " + etherscan_url)
 
-            if not info["message"].startswith("OK") and "Invalid API Key" in info["result"]:
-                LOGGER.error("Invalid etherscan API Key")
-                raise InvalidCompilation("Invalid etherscan API Key: " + etherscan_url)
+                if not info["message"].startswith("OK") and "Invalid API Key" in info["result"]:
+                    LOGGER.error("Invalid etherscan API Key")
+                    raise InvalidCompilation("Invalid etherscan API Key: " + etherscan_url)
 
-            if not info["message"].startswith("OK"):
-                LOGGER.error("Contract has no public source code")
-                raise InvalidCompilation("Contract has no public source code: " + etherscan_url)
+                if not info["message"].startswith("OK"):
+                    LOGGER.error("Contract has no public source code")
+                    raise InvalidCompilation("Contract has no public source code: " + etherscan_url)
 
-            if "result" not in info:
-                LOGGER.error("Contract has no public source code")
-                raise InvalidCompilation("Contract has no public source code: " + etherscan_url)
+                if "result" not in info:
+                    LOGGER.error("Contract has no public source code")
+                    raise InvalidCompilation("Contract has no public source code: " + etherscan_url)
 
-            result = info["result"][0]
+                result = info["result"][0]
             # Assert to help mypy
             assert isinstance(result["SourceCode"], str)
             assert isinstance(result["ContractName"], str)
