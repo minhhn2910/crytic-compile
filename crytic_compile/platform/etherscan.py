@@ -199,7 +199,7 @@ def _handle_single_file(
         filename = os.path.join(export_dir, f"{addr}{prefix}-{contract_name}.sol")
     else:
         filename = os.path.join(export_dir, f"{addr}-{contract_name}.sol")
-
+    print("file", filename)
     with open(filename, "w", encoding="utf8") as file_desc:
         file_desc.write(source_code)
 
@@ -348,9 +348,11 @@ class Etherscan(AbstractPlatform):
 
         if not only_bytecode:
             if etherscan_json_file:
+                addr = addr.split("/")[-1]
                 # Load response from provided JSON file instead of making API request
                 with open(etherscan_json_file, "r", encoding="utf8") as f:
                     result =json.load(f)
+                    source_code = result["SourceCode"]
             else:
                 # build object with headers, then send request
                 new_etherscan_url = urllib.request.Request(
@@ -457,6 +459,7 @@ class Etherscan(AbstractPlatform):
                 filenames = [
                     _handle_single_file(source_code, addr, prefix, contract_name, export_dir)
                 ]
+                print("filenames", filenames)
 
         # viaIR is not exposed on the top level JSON offered by etherscan, so we need to inspect the settings
         via_ir_enabled: Optional[bool] = None
